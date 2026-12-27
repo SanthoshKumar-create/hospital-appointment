@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+    <title>Hospital Appointment</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef5fa;
+            margin: 0;
+        }
+
+        header {
+            background: #075985;
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 30px auto;
+            padding: 25px;
+            background: white;
+            border-radius: 10px;
+        }
+
+        input, select, button {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #0284c7;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        .appointment {
+            background: #f1f5f9;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+
+        .cancel {
+            background: #dc2626;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>City Care Hospital</h1>
+    <p>Online Appointment Booking System</p>
+</header>
+
+<div class="container">
+
+    <h2>Book Appointment</h2>
+
+    <form id="bookingForm">
+
+        <input id="name" type="text"
+               placeholder="Patient Name"
+               maxlength="100" required>
+
+        <input id="phone" type="tel"
+               placeholder="Phone Number"
+               maxlength="20" required>
+
+        <select id="doctor" required>
+            <option value="">Select Doctor</option>
+            <option>Dr. Kumar - General Medicine</option>
+            <option>Dr. Priya - Cardiology</option>
+            <option>Dr. Ravi - Orthopedics</option>
+            <option>Dr. Meena - Dermatology</option>
+        </select>
+
+        <input id="date" type="date" required>
+
+        <input id="time" type="time" required>
+
+        <button type="submit">
+            Book Appointment
+        </button>
+
+    </form>
+
+    <p id="message"></p>
+
+    <h2>Booked Appointments</h2>
+
+    <div id="appointments"></div>
+
+</div>
+
+<script>
+
+const form = document.getElementById("bookingForm");
+const message = document.getElementById("message");
+
+form.addEventListener("submit", async function(e) {
+
+    e.preventDefault();
+
+    const data = {
+        name: document.getElementById("name").value,
+        phone: document.getElementById("phone").value,
+        doctor: document.getElementById("doctor").value,
+        date: document.getElementById("date").value,
+        time: document.getElementById("time").value
+    };
+
+    try {
+        const response = await fetch("/api/appointments", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+        message.textContent = result.message;
+
+        if (response.ok) {
+            form.reset();
+            loadAppointments();
+        }
+
+    } catch (error) {
+        message.textContent = "Server connection failed";
+    }
+});
+
+async function loadAppointments() {
+
+    const container = document.getElementById("appointments");
+
+    try {
+        const response = await fetch("/api/appointments");
+
+        if (!response.ok) {
+            throw new Error("Request failed");
+        }
+
+        const data = await response.json();
+
+        container.replaceChildren();
+
+        data.forEach(item => {
+
+            const card = document.createElement("div");
+            card.className = "appointment";
+
+            const details = document.createElement("p");
+
+            details.textContent =
+                item.name + " | " +
+                item.doctor + " | " +
+                item.date + " | " +
+                item.time;
+
+            const button = document.createElement("button");
+
+            button.textContent = "Cancel Appointment";
+            button.className = "cancel";
+
+            button.onclick = () => cancelAppointment(item.id);
+
+            card.append(details, button);
+            container.appendChild(card);
+        });
+
+    } catch (error) {
+        container.textContent = "Unable to load appointments";
+    }
+}
+
+async function cancelAppointment(id) {
+
+    if (!confirm("Cancel this appointment?")) return;
+
+    try {
+        const response = await fetch(
+            "/api/appointments/" + id,
+            { method: "DELETE" }
+        );
+
+        const result = await response.json();
+
+        message.textContent = result.message;
+
+        loadAppointments();
+
+    } catch (error) {
+        message.textContent = "Cancellation failed";
+    }
+}
+
+loadAppointments();
+
+</script>
+
+</body>
+</html>
