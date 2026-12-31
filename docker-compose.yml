@@ -1,7 +1,6 @@
 services:
 
   frontend:
-
     build: ./frontend
 
     ports:
@@ -15,20 +14,16 @@ services:
     networks:
       - hospital-network
 
-
   backend:
-
     build: ./backend
 
     environment:
-
       DB_HOST: database
       DB_USER: hospitaluser
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: hospital
 
     depends_on:
-
       database:
         condition: service_healthy
 
@@ -37,13 +32,10 @@ services:
     networks:
       - hospital-network
 
-
   database:
-
     image: mysql:8.4
 
     environment:
-
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: hospital
       MYSQL_USER: hospitaluser
@@ -55,21 +47,14 @@ services:
       - --performance-schema=OFF
 
     volumes:
-
       - hospital-data:/var/lib/mysql
-
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
 
     healthcheck:
-
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
-
       interval: 10s
-
       timeout: 5s
-
       retries: 15
-
       start_period: 30s
 
     restart: unless-stopped
@@ -77,14 +62,9 @@ services:
     networks:
       - hospital-network
 
-
 networks:
-
   hospital-network:
-
     driver: bridge
 
-
 volumes:
-
   hospital-data:
