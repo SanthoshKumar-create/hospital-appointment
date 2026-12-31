@@ -1,0 +1,77 @@
+---
+- name: Deploy Hospital Appointment System using Docker Compose
+  hosts: hospital
+  gather_facts: false
+  become: false
+
+  vars:
+    project_dir: "{{ playbook_dir | dirname }}"
+    health_url: "http://127.0.0.1/api/health"
+
+  environment:
+    COMPOSE_PROJECT_NAME: hospital
+
+  tasks:
+    - name: Require existing Jenkins database credentials
+      ansible.builtin.assert:
+        that:
+          - lookup('env', 'MYSQL_ROOT_PASSWORD') | length > 0
+          - lookup('env', 'DB_PASSWORD') | length > 0
+        fail_msg: "Bind the two existing Jenkins Secret text credentials before deployment."
+      no_log: true
+
+    - name: Check Docker access
+      ansible.builtin.command: docker version
+      changed_when: false
+
+    - name: Check Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Validate Docker Compose configuration
+      ansible.builtin.command: docker compose config --quiet
+      args:
+        chdir: "{{ project_dir }}"
+      changed_when: false
+
+    - name: Deploy Hospital Containers
+      ansible.builtin.command: docker compose up -d --no-build
+      args:
+        chdir: "{{ project_dir }}"
+
+    # Nginx resolves the upstream address when it starts. Reload it after
+    # backend replacement even when the frontend image has not changed.
+    - name: Restart frontend to refresh backend DNS
+      ansible.builtin.command: docker compose restart frontend
+      args:
+        chdir: "{{ project_dir }}"
+
+    - name: Wait for application and database health
+      ansible.builtin.uri:
+        url: "{{ health_url }}"
+        method: GET
+        status_code: 200
+        return_content: true
+        use_proxy: false
+        timeout: 5
+      register: health
+      until: >-
+        (health.status | default(0)) == 200 and
+        (health.json | default({})).get('status') == 'healthy'
+      retries: 30
+      delay: 5
+
+    - name: Verify running containers
+      ansible.builtin.command: docker compose ps
+      args:
+        chdir: "{{ project_dir }}"
+      register: containers
+      changed_when: false
+
+    - name: Display container status
+      ansible.builtin.debug:
+        var: containers.stdout_lines
+
+    - name: Deployment success
+      ansible.builtin.debug:
+        msg: "Hospital Application Deployed Successfully using Ansible!"
