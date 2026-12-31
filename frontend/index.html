@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital Appointment Booking</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; background: #f1f5f9; color: #1e293b; }
+        header { background: #075985; color: white; padding: 25px; text-align: center; }
+        header h1 { margin: 0 0 10px; }
+        .container { max-width: 1000px; margin: 30px auto; padding: 15px; }
+        .card { background: white; padding: 25px; border-radius: 12px; margin-bottom: 25px; box-shadow: 0 4px 15px #0000000d; }
+        .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+        label { display: block; margin-bottom: 6px; font-weight: bold; }
+        input, select { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15px; }
+        button { background: #0284c7; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; }
+        button:hover { background: #0369a1; }
+        button:disabled { opacity: .65; cursor: wait; }
+        .book-btn { width: 100%; margin-top: 20px; }
+        .delete-btn { background: #dc2626; }
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+        th { background: #e0f2fe; }
+        #message { margin-top: 15px; font-weight: bold; }
+        footer { text-align: center; padding: 20px; color: #64748b; }
+        @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Hospital Appointment System</h1>
+    <p>Book and manage your appointments online</p>
+</header>
+<main class="container">
+    <section class="card">
+        <h2>Book an Appointment</h2>
+        <form id="appointmentForm">
+            <div class="form-grid">
+                <div>
+                    <label for="name">Patient Name</label>
+                    <input id="name" type="text" maxlength="100" required>
+                </div>
+                <div>
+                    <label for="phone">Phone Number</label>
+                    <input id="phone" type="tel" maxlength="20" required>
+                </div>
+                <div>
+                    <label for="doctor">Select Doctor</label>
+                    <select id="doctor" required>
+                        <option value="">Choose Doctor</option>
+                        <option value="Dr. Kumar">Dr. Kumar - General Medicine</option>
+                        <option value="Dr. Priya">Dr. Priya - Cardiology</option>
+                        <option value="Dr. Ravi">Dr. Ravi - Orthopaedics</option>
+                        <option value="Dr. Meena">Dr. Meena - Dermatology</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="date">Appointment Date</label>
+                    <input id="date" type="date" required>
+                </div>
+                <div>
+                    <label for="time">Appointment Time</label>
+                    <input id="time" type="time" required>
+                </div>
+            </div>
+            <button type="submit" class="book-btn">Book Appointment</button>
+            <p id="message" role="status"></p>
+        </form>
+    </section>
+    <section class="card">
+        <h2>Appointments</h2>
+        <div class="table-wrapper">
+            <table>
+                <thead><tr><th>ID</th><th>Patient</th><th>Doctor</th><th>Date</th><th>Time</th><th>Action</th></tr></thead>
+                <tbody id="appointments"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<footer>Hospital Appointment System | AWS DevOps Project · Demo data only</footer>
+<script>
+    const api = "/api/appointments";
+    const message = document.getElementById("message");
+
+    function showMessage(text, success) {
+        message.textContent = text;
+        message.style.color = success ? "green" : "red";
+    }
+
+    async function loadAppointments() {
+        try {
+            const response = await fetch(api);
+            if (!response.ok) throw new Error("Unable to load appointments");
+            const appointments = await response.json();
+            const table = document.getElementById("appointments");
+            table.replaceChildren();
+            if (!appointments.length) {
+                const row = document.createElement("tr");
+                const cell = document.createElement("td");
+                cell.colSpan = 6;
+                cell.textContent = "No appointments yet.";
+                row.appendChild(cell);
+                table.appendChild(row);
+            }
+            appointments.forEach(item => {
+                const row = document.createElement("tr");
+                [item.id, item.name, item.doctor, item.date, item.time].forEach(value => {
+                    const cell = document.createElement("td");
+                    cell.textContent = value;
+                    row.appendChild(cell);
+                });
+                const action = document.createElement("td");
+                const button = document.createElement("button");
+                button.textContent = "Cancel";
+                button.className = "delete-btn";
+                button.onclick = () => cancelAppointment(item.id, button);
+                action.appendChild(button);
+                row.appendChild(action);
+                table.appendChild(row);
+            });
+        } catch (error) {
+            showMessage(error.message, false);
+        }
+    }
+
+    document.getElementById("appointmentForm").addEventListener("submit", async function(event) {
+        event.preventDefault();
+        const data = {};
+        for (const key of ["name", "phone", "doctor", "date", "time"]) {
+            data[key] = document.getElementById(key).value;
+        }
+        const button = this.querySelector("button[type=submit]");
+        button.disabled = true;
+        try {
+            const response = await fetch(api, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            showMessage(result.message, response.ok);
+            if (response.ok) {
+                this.reset();
+                await loadAppointments();
+            }
+        } catch (error) {
+            showMessage("Server connection failed", false);
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    async function cancelAppointment(id, button) {
+        if (!confirm("Cancel this appointment?")) return;
+        button.disabled = true;
+        try {
+            const response = await fetch(api + "/" + id, {method: "DELETE"});
+            const result = await response.json();
+            showMessage(result.message, response.ok);
+            if (response.ok) await loadAppointments();
+        } catch (error) {
+            showMessage("Unable to cancel appointment", false);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    loadAppointments();
+</script>
+</body>
+</html>
