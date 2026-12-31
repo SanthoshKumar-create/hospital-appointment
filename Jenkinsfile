@@ -1,4 +1,5 @@
 // Single-EC2 Docker Compose + Ansible CI/CD pipeline.
+
 pipeline {
     agent any
 
@@ -13,6 +14,7 @@ pipeline {
     }
 
     stages {
+
         stage('Git Checkout') {
             steps {
                 checkout scm
@@ -26,10 +28,13 @@ pipeline {
                     docker compose version
                     docker buildx version
                     ansible-playbook --version
+
                     test -f frontend/Dockerfile
                     test -f backend/Dockerfile
                     test -f database/init.sql
+
                     ansible-playbook -i ansible/inventory.ini ansible/deploy.yml --syntax-check
+
                     ansible -i ansible/inventory.ini hospital -m ping
                 '''
             }
@@ -38,8 +43,16 @@ pipeline {
         stage('Validate Docker Compose') {
             steps {
                 withCredentials([
-                    string(credentialsId: 'hospital-db-password', variable: 'DB_PASSWORD'),
-                    string(credentialsId: 'hospital-root-password', variable: 'MYSQL_ROOT_PASSWORD')
+                    usernamePassword(
+                        credentialsId: 'hospital-db-password',
+                        usernameVariable: 'DB_USERNAME',
+                        passwordVariable: 'DB_PASSWORD'
+                    ),
+                    usernamePassword(
+                        credentialsId: 'hospital-root-password',
+                        usernameVariable: 'MYSQL_ROOT_USER',
+                        passwordVariable: 'MYSQL_ROOT_PASSWORD'
+                    )
                 ]) {
                     sh 'docker compose config --quiet'
                 }
@@ -49,8 +62,16 @@ pipeline {
         stage('Build Docker Images') {
             steps {
                 withCredentials([
-                    string(credentialsId: 'hospital-db-password', variable: 'DB_PASSWORD'),
-                    string(credentialsId: 'hospital-root-password', variable: 'MYSQL_ROOT_PASSWORD')
+                    usernamePassword(
+                        credentialsId: 'hospital-db-password',
+                        usernameVariable: 'DB_USERNAME',
+                        passwordVariable: 'DB_PASSWORD'
+                    ),
+                    usernamePassword(
+                        credentialsId: 'hospital-root-password',
+                        usernameVariable: 'MYSQL_ROOT_USER',
+                        passwordVariable: 'MYSQL_ROOT_PASSWORD'
+                    )
                 ]) {
                     sh 'docker compose build'
                 }
@@ -60,10 +81,22 @@ pipeline {
         stage('Deploy Using Ansible') {
             steps {
                 withCredentials([
-                    string(credentialsId: 'hospital-db-password', variable: 'DB_PASSWORD'),
-                    string(credentialsId: 'hospital-root-password', variable: 'MYSQL_ROOT_PASSWORD')
+                    usernamePassword(
+                        credentialsId: 'hospital-db-password',
+                        usernameVariable: 'DB_USERNAME',
+                        passwordVariable: 'DB_PASSWORD'
+                    ),
+                    usernamePassword(
+                        credentialsId: 'hospital-root-password',
+                        usernameVariable: 'MYSQL_ROOT_USER',
+                        passwordVariable: 'MYSQL_ROOT_PASSWORD'
+                    )
                 ]) {
-                    sh 'ansible-playbook -i ansible/inventory.ini ansible/deploy.yml'
+                    sh '''
+                        ansible-playbook \
+                        -i ansible/inventory.ini \
+                        ansible/deploy.yml
+                    '''
                 }
             }
         }
@@ -86,8 +119,16 @@ pipeline {
         stage('Verify Containers') {
             steps {
                 withCredentials([
-                    string(credentialsId: 'hospital-db-password', variable: 'DB_PASSWORD'),
-                    string(credentialsId: 'hospital-root-password', variable: 'MYSQL_ROOT_PASSWORD')
+                    usernamePassword(
+                        credentialsId: 'hospital-db-password',
+                        usernameVariable: 'DB_USERNAME',
+                        passwordVariable: 'DB_PASSWORD'
+                    ),
+                    usernamePassword(
+                        credentialsId: 'hospital-root-password',
+                        usernameVariable: 'MYSQL_ROOT_USER',
+                        passwordVariable: 'MYSQL_ROOT_PASSWORD'
+                    )
                 ]) {
                     sh 'docker compose ps'
                 }
@@ -96,12 +137,15 @@ pipeline {
     }
 
     post {
+
         success {
             echo 'Hospital Application Deployed Successfully using Ansible!'
         }
+
         failure {
             echo 'Deployment Failed! Inspect the first failing stage.'
         }
+
         always {
             echo 'Pipeline Execution Completed!'
         }
