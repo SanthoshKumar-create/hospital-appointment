@@ -9,7 +9,9 @@ pipeline {
 
     environment {
         COMPOSE_PROJECT_NAME = 'hospital'
+
         DB_PASSWORD = credentials('hospital-db-password')
+
         MYSQL_ROOT_PASSWORD = credentials('hospital-root-password')
     }
 
@@ -42,10 +44,13 @@ pipeline {
         stage('Health Check') {
             steps {
                 sh '''
-                    curl -f --retry 20 \
-                    --retry-delay 5 \
-                    --retry-all-errors \
-                    http://localhost/api/health
+                    for i in $(seq 1 30); do
+                        if curl -fsS --max-time 5 http://localhost/api/health; then
+                            exit 0
+                        fi
+                        sleep 5
+                    done
+                    exit 1
                 '''
             }
         }
@@ -58,13 +63,17 @@ pipeline {
     }
 
     post {
+
         success {
             echo 'Hospital Application Deployed Successfully!'
         }
 
         failure {
             echo 'Deployment Failed!'
-            sh 'docker compose logs --tail=50 || true'
+        }
+
+        always {
+            echo 'Pipeline Execution Completed!'
         }
     }
 }
