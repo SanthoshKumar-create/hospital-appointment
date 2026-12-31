@@ -1,0 +1,24 @@
+---
+- name: Verify the server is ready for CI/CD
+  hosts: hospital
+  gather_facts: false
+  tasks:
+    - name: Check Docker permissions
+      ansible.builtin.command: docker version
+      changed_when: false
+
+    - name: Check Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Check Kubernetes access
+      ansible.builtin.command: kubectl get nodes
+      changed_when: false
+
+    - name: Check Kubernetes node readiness
+      ansible.builtin.command: kubectl wait --for=condition=Ready nodes --all --timeout=120s
+      changed_when: false
+
+    - name: Check K3s local persistent storage
+      ansible.builtin.command: kubectl get storageclass local-path
+      changed_when: false
